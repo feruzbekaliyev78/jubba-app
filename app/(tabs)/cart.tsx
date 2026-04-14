@@ -1,8 +1,11 @@
 import * as Linking from 'expo-linking';
+import { productRouteParams } from '@/utils/productRouteParams';
+import { shouldShow360Button } from '@/utils/show360Button';
 import { useRouter } from 'expo-router';
 import React, { useCallback, useMemo } from 'react';
 import {
   Alert,
+  Image,
   ScrollView,
   StyleSheet,
   Text,
@@ -70,44 +73,101 @@ export default function CartScreen() {
     }
   }, []);
 
-  const renderItem = (item: CartItem) => (
-    <TouchableOpacity
-      style={s.card}
-      activeOpacity={0.88}
-      onPress={() =>
-        router.push({
-          pathname: '/product',
-          params: {
-            id: item.id,
-            name: item.name,
-            price: formatSum(item.price),
-            emoji: item.emoji,
-            brand: item.brand,
-          },
-        })
+  const renderItem = (item: CartItem) => {
+    const imageUri = (item.imageUrl ?? '').trim();
+    const hasPhoto = imageUri.length > 0;
+    const showFitRoom = item.tag === 'FitRoom';
+    const show360 = shouldShow360Button(item.category, item.tag);
+
+    const openProduct = () =>
+      router.push({
+        pathname: '/product',
+        params: productRouteParams({
+          id: item.id,
+          name: item.name,
+          price: formatSum(item.price),
+          emoji: item.emoji,
+          brand: item.brand,
+          tag: item.tag ?? 'Онлайн',
+          category: item.category,
+          imageUrl: item.imageUrl,
+          model3dUrl: item.model3dUrl,
+        }),
+      });
+
+    const on360 = () => {
+      const url = item.model3dUrl ?? '';
+      if (!url.trim()) {
+        Alert.alert('3D модель', '3D модель ещё генерируется. Попробуйте позже.');
+        return;
       }
-    >
-      <View style={s.thumb}>
-        <Text style={s.thumbEmoji}>{item.emoji}</Text>
+      router.push({
+        pathname: '/model3d',
+        params: {
+          productId: item.id,
+          modelUrl: url,
+          productName: item.name,
+        },
+      });
+    };
+
+    const onFitRoom = () => {
+      router.push({
+        pathname: '/fitroom',
+        params: {
+          productId: item.id,
+          productImage: item.imageUrl ?? '',
+          productName: item.name,
+        },
+      });
+    };
+
+    return (
+      <View style={s.card}>
+        <View style={s.cardTopRow}>
+          <TouchableOpacity style={s.cardMainPress} onPress={openProduct} activeOpacity={0.88}>
+            <View style={s.thumb}>
+              {hasPhoto ? (
+                <Image source={{ uri: imageUri }} style={s.thumbImage} resizeMode="cover" />
+              ) : (
+                <Text style={s.thumbEmoji}>{item.emoji}</Text>
+              )}
+            </View>
+            <View style={s.cardBody}>
+              <Text style={s.itemName} numberOfLines={2}>
+                {item.name}
+              </Text>
+              <Text style={s.source}>{item.brand}</Text>
+              <Text style={s.itemPrice}>{formatSum(item.price)} сум</Text>
+            </View>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={s.removeBtn}
+            onPress={() => removeFromCart(item.id)}
+            activeOpacity={0.75}
+            accessibilityRole="button"
+            accessibilityLabel="Удалить из корзины"
+          >
+            <Text style={s.removeBtnT}>✕</Text>
+          </TouchableOpacity>
+        </View>
+        {showFitRoom || show360 ? (
+          <View style={s.cartCtaRow}>
+            {showFitRoom ? (
+              <TouchableOpacity style={s.cartFitBtn} onPress={onFitRoom} activeOpacity={0.85}>
+                <Text style={s.cartFitBtnT}>👗 Примерить</Text>
+              </TouchableOpacity>
+            ) : null}
+            {show360 ? (
+              <TouchableOpacity style={s.cart360Btn} onPress={on360} activeOpacity={0.85}>
+                <Text style={s.cart360BtnT}>🔄 360°</Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
+        ) : null}
       </View>
-      <View style={s.cardBody}>
-        <Text style={s.itemName} numberOfLines={2}>
-          {item.name}
-        </Text>
-        <Text style={s.source}>{item.brand}</Text>
-        <Text style={s.itemPrice}>{formatSum(item.price)} сум</Text>
-      </View>
-      <TouchableOpacity
-        style={s.removeBtn}
-        onPress={() => removeFromCart(item.id)}
-        activeOpacity={0.75}
-        accessibilityRole="button"
-        accessibilityLabel="Удалить из корзины"
-      >
-        <Text style={s.removeBtnT}>✕</Text>
-      </TouchableOpacity>
-    </TouchableOpacity>
-  );
+    );
+  };
 
   if (items.length === 0) {
     return (
@@ -195,16 +255,24 @@ const s = StyleSheet.create({
   headerCount: { fontSize: 13, color: '#888' },
   listContent: { paddingHorizontal: 20, paddingBottom: 16 },
   card: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
     backgroundColor: '#fff',
     borderRadius: 16,
     padding: 12,
-    gap: 12,
     shadowColor: '#000',
     shadowOpacity: 0.05,
     shadowRadius: 8,
     elevation: 2,
+  },
+  cardTopRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 12,
+  },
+  cardMainPress: {
+    flex: 1,
+    flexDirection: 'row',
+    gap: 12,
+    minWidth: 0,
   },
   thumb: {
     width: 90,
@@ -213,9 +281,51 @@ const s = StyleSheet.create({
     backgroundColor: '#F5F5F5',
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  thumbImage: {
+    width: 90,
+    height: 90,
+    borderRadius: 12,
   },
   thumbEmoji: { fontSize: 40 },
   cardBody: { flex: 1, minWidth: 0 },
+  cartCtaRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 10,
+  },
+  cartFitBtn: {
+    flex: 1,
+    minWidth: 120,
+    backgroundColor: '#F0F7FF',
+    borderWidth: 2,
+    borderColor: '#4A90E2',
+    paddingVertical: 10,
+    borderRadius: 12,
+    alignItems: 'center',
+  },
+  cartFitBtnT: {
+    color: '#4A90E2',
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  cart360Btn: {
+    flex: 1,
+    minWidth: 120,
+    backgroundColor: '#F5F0FF',
+    borderWidth: 2,
+    borderColor: '#8B5CF6',
+    paddingVertical: 10,
+    borderRadius: 12,
+    alignItems: 'center',
+  },
+  cart360BtnT: {
+    color: '#8B5CF6',
+    fontSize: 13,
+    fontWeight: '800',
+  },
   itemName: { fontSize: 15, fontWeight: '700', color: '#111' },
   source: { fontSize: 12, color: '#888', marginTop: 2 },
   itemPrice: { fontSize: 16, fontWeight: '800', color: '#111', marginTop: 4 },

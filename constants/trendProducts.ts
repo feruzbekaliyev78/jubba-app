@@ -1,3 +1,5 @@
+/** Луки (look.items) задаются в `app/(tabs)/trend.tsx` — константа `TREND_LOOKS`. */
+
 export type TrendProduct = {
   id: string;
   rank: number;
@@ -6,6 +8,10 @@ export type TrendProduct = {
   emoji: string;
   likes: string;
   tag3d?: boolean;
+  category?: string;
+  tag?: string;
+  model3dUrl?: string;
+  imageUrl?: string;
 };
 
 export const TREND_PRODUCTS: TrendProduct[] = [

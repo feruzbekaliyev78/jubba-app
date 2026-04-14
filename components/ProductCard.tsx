@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { shouldShow360Button } from '@/utils/show360Button';
 import { useRouter } from 'expo-router';
 import React, { useRef } from 'react';
 import {
@@ -17,7 +18,8 @@ export interface Product {
   price: string;
   source: string;
   emoji: string;
-  is3D: boolean;
+  is3D?: boolean;
+  category?: string;
   imageUrl?: string;
   tag?: string;
   model3dUrl?: string;
@@ -34,6 +36,7 @@ export default function ProductCard({ product, onPress, onBuy, onAddToCart }: Pr
   const router = useRouter();
   const [isLiked, setIsLiked] = React.useState(false);
   const showFitRoom = product.tag === 'FitRoom';
+  const show360Button = shouldShow360Button(product.category, product.tag);
   const heartScale = useRef(new Animated.Value(1)).current;
   const floatAnim = useRef(new Animated.Value(0)).current;
 
@@ -78,7 +81,7 @@ export default function ProductCard({ product, onPress, onBuy, onAddToCart }: Pr
   const openModel3d = () => {
     const url = product.model3dUrl ?? '';
     if (!url.trim()) {
-      Alert.alert('3D модель', 'Для этого товара 3D модель ещё генерируется. Попробуйте позже.');
+      Alert.alert('3D модель', '3D модель ещё генерируется. Попробуйте позже.');
       return;
     }
     router.push({
@@ -97,7 +100,7 @@ export default function ProductCard({ product, onPress, onBuy, onAddToCart }: Pr
         <Animated.Text style={[s.emoji, { transform: [{ translateY: floatAnim }] }]}>
           {product.emoji}
         </Animated.Text>
-        {product.is3D && (
+        {show360Button && (
           <View style={s.badge}>
             <Text style={s.badgeT}>3D · 360°</Text>
           </View>
@@ -131,7 +134,7 @@ export default function ProductCard({ product, onPress, onBuy, onAddToCart }: Pr
               <Text style={s.fitRoomRowT}>👗 Примерить</Text>
             </TouchableOpacity>
           )}
-          {product.is3D && (
+          {show360Button && (
             <TouchableOpacity style={s.btn3D} onPress={openModel3d} activeOpacity={0.85}>
               <Text style={s.btn3DT}>🔄 360°</Text>
             </TouchableOpacity>

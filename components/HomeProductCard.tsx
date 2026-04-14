@@ -10,6 +10,8 @@ import { priceTextToNumber, useCart } from '@/context/CartContext';
 import { useFavorites } from '@/context/FavoritesContext';
 import { useLikes } from '@/context/LikesContext';
 import { logClick } from '@/services/api';
+import { productRouteParams } from '@/utils/productRouteParams';
+import { shouldShow360Button } from '@/utils/show360Button';
 
 export default function HomeProductCard({
   p,
@@ -33,22 +35,23 @@ export default function HomeProductCard({
   const openProduct = () =>
     router.push({
       pathname: '/product',
-      params: {
+      params: productRouteParams({
         id: p.id,
         name: p.name,
         price: p.price,
         emoji: p.emoji,
         brand: p.brand,
         tag: p.tag,
-        ...(p.imageUrl ? { imageUrl: p.imageUrl } : {}),
-        ...(p.model3dUrl ? { model3dUrl: p.model3dUrl } : {}),
-      },
+        category: p.category,
+        imageUrl: p.imageUrl,
+        model3dUrl: p.model3dUrl,
+      }),
     });
 
   const openModel3d = () => {
     const url = p.model3dUrl ?? '';
     if (!url.trim()) {
-      Alert.alert('3D модель', 'Для этого товара 3D модель ещё генерируется. Попробуйте позже.');
+      Alert.alert('3D модель', '3D модель ещё генерируется. Попробуйте позже.');
       return;
     }
     router.push({
@@ -79,6 +82,10 @@ export default function HomeProductCard({
       price: priceTextToNumber(p.price),
       emoji: p.emoji,
       purchaseUrl: shopUrlFromBrand(p.brand),
+      tag: p.tag,
+      category: p.category,
+      imageUrl: p.imageUrl,
+      model3dUrl: p.model3dUrl,
     });
     setAddedToCart(true);
     if (cartTimeoutRef.current) {
@@ -112,7 +119,7 @@ export default function HomeProductCard({
 
   const productTag = String(p.tag);
   const isFitRoom = productTag === 'FitRoom';
-  const is3D = productTag === '3D · 360°';
+  const show360Button = shouldShow360Button(p.category, p.tag);
 
   const isGrid = variant === 'grid';
   const isPremium = variant === 'premium' || variant === 'premiumHero';
@@ -148,6 +155,10 @@ export default function HomeProductCard({
                   price: p.price,
                   emoji: p.emoji,
                   brand: p.brand,
+                  tag: p.tag,
+                  category: p.category,
+                  imageUrl: p.imageUrl,
+                  model3dUrl: p.model3dUrl,
                 })
               }
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
@@ -220,6 +231,10 @@ export default function HomeProductCard({
                 price: p.price,
                 emoji: p.emoji,
                 brand: p.brand,
+                tag: p.tag,
+                category: p.category,
+                imageUrl: p.imageUrl,
+                model3dUrl: p.model3dUrl,
               })
             }
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
@@ -277,12 +292,12 @@ export default function HomeProductCard({
             <Text style={s.fitRoomT}>👗 Примерить</Text>
           </TouchableOpacity>
         )}
-        {is3D && (
+        {show360Button && (
           <TouchableOpacity style={s.btn3D} onPress={openModel3d} activeOpacity={0.85}>
             <Text style={s.btn3DT}>🔄 360°</Text>
           </TouchableOpacity>
         )}
-        {!isFitRoom && !is3D && (
+        {!isFitRoom && !show360Button && (
           <TouchableOpacity
             style={s.buyBtn}
             onPress={openShopUrl}

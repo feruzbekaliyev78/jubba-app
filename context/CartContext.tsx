@@ -7,6 +7,10 @@ export type CartItem = {
   price: number;
   emoji: string;
   purchaseUrl: string;
+  tag?: string;
+  category?: string;
+  imageUrl?: string;
+  model3dUrl?: string;
 };
 
 export function priceTextToNumber(price: string): number {

@@ -5,6 +5,7 @@ import { priceTextToNumber, useCart } from '@/context/CartContext';
 import { useFavorites } from '@/context/FavoritesContext';
 import { useLikes } from '@/context/LikesContext';
 import { logClick } from '@/services/api';
+import { shouldShow360Button } from '@/utils/show360Button';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -39,6 +40,7 @@ export default function ProductScreen() {
     subtitle?: string;
     tags?: string;
     aiText?: string;
+    category?: string;
   }>();
 
   const product = useMemo(
@@ -49,6 +51,7 @@ export default function ProductScreen() {
       emoji: params.emoji ?? '👟',
       brand: params.brand ?? '@uzshop',
       tag: params.tag ?? '3D · 360°',
+      category: params.category,
       imageUrl: params.imageUrl,
       model3dUrl: params.model3dUrl,
       subtitle: params.subtitle ?? 'Белые · Унисекс',
@@ -64,6 +67,7 @@ export default function ProductScreen() {
       params.emoji,
       params.brand,
       params.tag,
+      params.category,
       params.imageUrl,
       params.model3dUrl,
       params.subtitle,
@@ -89,6 +93,10 @@ export default function ProductScreen() {
       price: priceTextToNumber(product.price),
       emoji: product.emoji,
       purchaseUrl: shopUrlFromBrand(product.brand),
+      tag: product.tag,
+      category: product.category,
+      imageUrl: product.imageUrl,
+      model3dUrl: product.model3dUrl,
     });
     setAddedToCart(true);
     if (cartTimeoutRef.current) {
@@ -112,7 +120,7 @@ export default function ProductScreen() {
   };
 
   const isFitRoom = product.tag === 'FitRoom';
-  const is3D = product.tag === '3D · 360°';
+  const show360 = shouldShow360Button(product.category, product.tag);
 
   const handleTryOn = () => {
     router.push({
@@ -125,10 +133,10 @@ export default function ProductScreen() {
     });
   };
 
-  const handle3D = () => {
+  const handle360 = () => {
     const url = product.model3dUrl ?? '';
     if (!url.trim()) {
-      Alert.alert('3D модель', 'Для этого товара 3D модель ещё генерируется. Попробуйте позже.');
+      Alert.alert('3D модель', '3D модель ещё генерируется. Попробуйте позже.');
       return;
     }
     router.push({
@@ -202,6 +210,10 @@ export default function ProductScreen() {
                 price: product.price,
                 emoji: product.emoji,
                 brand: product.brand,
+                tag: product.tag,
+                category: product.category,
+                imageUrl: product.imageUrl,
+                model3dUrl: product.model3dUrl,
               })
             }
             style={s.iconCircleButton}
@@ -295,9 +307,9 @@ export default function ProductScreen() {
                 <Text style={s.btnFitRoomT}>👗 Примерить</Text>
               </TouchableOpacity>
             )}
-            {is3D && (
-              <TouchableOpacity style={s.btn3D} activeOpacity={0.9} onPress={handle3D}>
-                <Text style={s.btn3DT}>🔄 360°</Text>
+            {show360 && (
+              <TouchableOpacity style={s.btnFitRoom} activeOpacity={0.9} onPress={handle360}>
+                <Text style={s.btnFitRoomT}>🔄 360°</Text>
               </TouchableOpacity>
             )}
             <TouchableOpacity style={s.btnShare} activeOpacity={0.9} onPress={handleShare}>
@@ -585,21 +597,6 @@ const s = StyleSheet.create({
   },
   btnFitRoomT: {
     color: '#4A90E2',
-    fontSize: 15,
-    fontWeight: '800',
-  },
-  btn3D: {
-    flex: 1,
-    backgroundColor: '#F5F0FF',
-    borderWidth: 2,
-    borderColor: '#8B5CF6',
-    paddingVertical: 16,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  btn3DT: {
-    color: '#8B5CF6',
     fontSize: 15,
     fontWeight: '800',
   },

@@ -6,11 +6,13 @@ import { useFavorites } from '@/context/FavoritesContext';
 import { useLikes } from '@/context/LikesContext';
 import { useRouter } from 'expo-router';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
 import { type TrendProduct } from '@/constants/trendProducts';
 import { useFirestoreProducts } from '@/hooks/useFirestoreProducts';
 import { logClick } from '@/services/api';
+import { productRouteParams } from '@/utils/productRouteParams';
+import { shouldShow360Button } from '@/utils/show360Button';
 
 const TREND_BRAND = '@trend';
 const trendShopUrl = () => shopUrlFromBrand(TREND_BRAND);
@@ -22,30 +24,74 @@ const openTrendShop = (product?: { id: string; brand: string }) => {
   void Linking.openURL(trendShopUrl());
 };
 
+type TrendLookItem = {
+  id: string;
+  name: string;
+  price: string;
+  emoji: string;
+  brand: string;
+  purchaseUrl: string;
+  category?: string;
+  tag?: string;
+  model3dUrl?: string;
+  imageUrl?: string;
+};
+
 type TrendLook = {
   id: string;
   title: string;
-  items: Array<{
-    id: string;
-    name: string;
-    price: string;
-    emoji: string;
-    brand: string;
-    purchaseUrl: string;
-  }>;
+  items: TrendLookItem[];
   totalPrice: number;
   likes: string;
   photos: [string, string, string, string?];
 };
+
+function trendProductImageUri(imageUrl?: string): string | undefined {
+  const t = (imageUrl ?? '').trim();
+  return t.length > 0 ? t : undefined;
+}
+
+/** Товар в луке показываем в чипах, если для него есть «Примерить» и/или «360°». */
+function lookItemHasAnyCtaButton(item: TrendLookItem): boolean {
+  if (item.tag === 'FitRoom') return true;
+  return shouldShow360Button(item.category, item.tag);
+}
 
 const TREND_LOOKS: TrendLook[] = [
   {
     id: 'l1',
     title: 'Street Casual',
     items: [
-      { id: 'l1-shoes', name: 'Nike Air', price: '320 000', emoji: '👟', brand: '@uzshop', purchaseUrl: 'https://instagram.com/uzshop' },
-      { id: 'l1-jeans', name: 'Джинсы', price: '190 000', emoji: '👖', brand: '@jeans_uz', purchaseUrl: 'https://instagram.com/jeans_uz' },
-      { id: 'l1-tee', name: 'Футболка', price: '89 000', emoji: '👕', brand: '@sport_uz', purchaseUrl: 'https://instagram.com/sport_uz' },
+      {
+        id: 'l1-shoes',
+        name: 'Nike Air',
+        price: '320 000',
+        emoji: '👟',
+        brand: '@uzshop',
+        purchaseUrl: 'https://instagram.com/uzshop',
+        category: 'обувь',
+        tag: '',
+      },
+      {
+        id: 'l1-jeans',
+        name: 'Джинсы',
+        price: '190 000',
+        emoji: '👖',
+        brand: '@jeans_uz',
+        purchaseUrl: 'https://instagram.com/jeans_uz',
+        category: 'clothing',
+        tag: 'FitRoom',
+      },
+      {
+        id: 'l1-tee',
+        name: 'Футболка',
+        price: '89 000',
+        emoji: '👕',
+        brand: '@sport_uz',
+        purchaseUrl: 'https://instagram.com/sport_uz',
+        category: 'clothing',
+        tag: 'FitRoom',
+      },
     ],
     totalPrice: 599000,
     likes: '2,340',
@@ -55,9 +101,36 @@ const TREND_LOOKS: TrendLook[] = [
     id: 'l2',
     title: 'Office Minimal',
     items: [
-      { id: 'l2-blazer', name: 'Пиджак', price: '410 000', emoji: '🧥', brand: '@suits_uz', purchaseUrl: 'https://instagram.com/suits_uz' },
-      { id: 'l2-shirt', name: 'Рубашка', price: '120 000', emoji: '👔', brand: '@fashion_uz', purchaseUrl: 'https://instagram.com/fashion_uz' },
-      { id: 'l2-loafers', name: 'Лоферы', price: '210 000', emoji: '👞', brand: '@shoes_uz', purchaseUrl: 'https://instagram.com/shoes_uz' },
+      {
+        id: 'l2-blazer',
+        name: 'Пиджак',
+        price: '410 000',
+        emoji: '🧥',
+        brand: '@suits_uz',
+        purchaseUrl: 'https://instagram.com/suits_uz',
+        category: 'clothing',
+        tag: 'FitRoom',
+      },
+      {
+        id: 'l2-shirt',
+        name: 'Рубашка',
+        price: '120 000',
+        emoji: '👔',
+        brand: '@fashion_uz',
+        purchaseUrl: 'https://instagram.com/fashion_uz',
+        category: 'clothing',
+        tag: 'FitRoom',
+      },
+      {
+        id: 'l2-loafers',
+        name: 'Лоферы',
+        price: '210 000',
+        emoji: '👞',
+        brand: '@shoes_uz',
+        purchaseUrl: 'https://instagram.com/shoes_uz',
+        category: 'обувь',
+        tag: '',
+      },
     ],
     totalPrice: 740000,
     likes: '1,892',
@@ -67,15 +140,153 @@ const TREND_LOOKS: TrendLook[] = [
     id: 'l3',
     title: 'Evening Glow',
     items: [
-      { id: 'l3-dress', name: 'Платье', price: '450 000', emoji: '👗', brand: '@fashion_uz', purchaseUrl: 'https://instagram.com/fashion_uz' },
-      { id: 'l3-clutch', name: 'Клатч', price: '180 000', emoji: '👜', brand: '@fashion_uz', purchaseUrl: 'https://instagram.com/fashion_uz' },
-      { id: 'l3-heels', name: 'Туфли', price: '290 000', emoji: '👠', brand: '@shoes_uz', purchaseUrl: 'https://instagram.com/shoes_uz' },
+      {
+        id: 'l3-dress',
+        name: 'Платье',
+        price: '450 000',
+        emoji: '👗',
+        brand: '@fashion_uz',
+        purchaseUrl: 'https://instagram.com/fashion_uz',
+        category: 'clothing',
+        tag: 'FitRoom',
+      },
+      {
+        id: 'l3-clutch',
+        name: 'Клатч',
+        price: '180 000',
+        emoji: '👜',
+        brand: '@fashion_uz',
+        purchaseUrl: 'https://instagram.com/fashion_uz',
+        category: 'сумки',
+        tag: '',
+      },
+      {
+        id: 'l3-heels',
+        name: 'Туфли',
+        price: '290 000',
+        emoji: '👠',
+        brand: '@shoes_uz',
+        purchaseUrl: 'https://instagram.com/shoes_uz',
+        category: 'обувь',
+        tag: '',
+      },
     ],
     totalPrice: 920000,
     likes: '3,102',
     photos: ['👗', '👜', '👠'],
   },
 ];
+
+function TrendProductCtaButtons({
+  product,
+  compact,
+  padH,
+}: {
+  product: TrendProduct;
+  compact?: boolean;
+  /** Горизонтальная карточка: выравнивание с отступами как у строки лайков */
+  padH?: boolean;
+}) {
+  const router = useRouter();
+  const show360 = shouldShow360Button(product.category, product.tag);
+  const showFitRoom = product.tag === 'FitRoom';
+  if (!show360 && !showFitRoom) return null;
+
+  const on360 = () => {
+    const url = product.model3dUrl ?? '';
+    if (!url.trim()) {
+      Alert.alert('3D модель', '3D модель ещё генерируется. Попробуйте позже.');
+      return;
+    }
+    router.push({
+      pathname: '/model3d',
+      params: {
+        productId: product.id,
+        modelUrl: url,
+        productName: product.name,
+      },
+    });
+  };
+
+  const onFitRoom = () => {
+    router.push({
+      pathname: '/fitroom',
+      params: {
+        productId: product.id,
+        productImage: product.imageUrl ?? '',
+        productName: product.name,
+      },
+    });
+  };
+
+  return (
+    <View style={[s.trendCtaRow, compact && s.trendCtaRowCompact, padH && s.trendCtaRowPadH]}>
+      {showFitRoom && (
+        <TouchableOpacity style={s.trendFitRoomBtn} onPress={onFitRoom} activeOpacity={0.85}>
+          <Text style={s.trendFitRoomBtnT}>👗 Примерить</Text>
+        </TouchableOpacity>
+      )}
+      {show360 && (
+        <TouchableOpacity style={s.trendBtn360} onPress={on360} activeOpacity={0.85}>
+          <Text style={s.trendBtn360T}>🔄 360°</Text>
+        </TouchableOpacity>
+      )}
+    </View>
+  );
+}
+
+function LookItemCtaButtons({ item }: { item: TrendLookItem }) {
+  const router = useRouter();
+  const show360 = shouldShow360Button(item.category, item.tag);
+  const showFitRoom = item.tag === 'FitRoom';
+  if (!show360 && !showFitRoom) return null;
+
+  const on360 = () => {
+    const url = item.model3dUrl ?? '';
+    if (!url.trim()) {
+      Alert.alert('3D модель', '3D модель ещё генерируется. Попробуйте позже.');
+      return;
+    }
+    router.push({
+      pathname: '/model3d',
+      params: {
+        productId: item.id,
+        modelUrl: url,
+        productName: item.name,
+      },
+    });
+  };
+
+  const onFitRoom = () => {
+    router.push({
+      pathname: '/fitroom',
+      params: {
+        productId: item.id,
+        productImage: item.imageUrl ?? '',
+        productName: item.name,
+      },
+    });
+  };
+
+  return (
+    <View style={s.lookChipCtaRow}>
+      {showFitRoom ? (
+        <TouchableOpacity style={s.lookChipFitBtn} onPress={onFitRoom} activeOpacity={0.85}>
+          <Text style={s.lookChipFitBtnT} numberOfLines={1}>
+            👗 Примерить
+          </Text>
+        </TouchableOpacity>
+      ) : null}
+      {show360 ? (
+        <TouchableOpacity style={s.lookChip360Btn} onPress={on360} activeOpacity={0.85}>
+          <Text style={s.lookChip360BtnT} numberOfLines={1}>
+            🔄 360°
+          </Text>
+        </TouchableOpacity>
+      ) : null}
+    </View>
+  );
+}
 
 function ProductCardLarge({
   product,
@@ -101,6 +312,10 @@ function ProductCardLarge({
       price: priceTextToNumber(product.price),
       emoji: product.emoji,
       purchaseUrl: trendShopUrl(),
+      tag: product.tag,
+      category: product.category,
+      imageUrl: product.imageUrl,
+      model3dUrl: product.model3dUrl,
     });
 
   const onAddToCart = () => {
@@ -123,14 +338,21 @@ function ProductCardLarge({
     []
   );
 
+  const imgUri = trendProductImageUri(product.imageUrl);
+
   return (
     <View style={s.cardLarge}>
       <View style={s.cardLargeImage}>
         <TouchableOpacity
-          style={s.cardLargeImageInner}
+          style={[s.cardLargeImageInner, imgUri ? s.cardLargeImageInnerPhoto : null]}
           onPress={onPress}
           activeOpacity={0.92}
         >
+          {imgUri ? (
+            <Image source={{ uri: imgUri }} style={s.trendImgAbsFill} resizeMode="cover" />
+          ) : (
+            <Text style={s.placeholderEmojiLarge}>{product.emoji}</Text>
+          )}
           <View style={s.rankBadgeRed}>
             <Text style={s.rankBadgeRedT}>#{product.rank} 🔥</Text>
           </View>
@@ -139,7 +361,6 @@ function ProductCardLarge({
               <Text style={s.badge3dT}>3D · 360°</Text>
             </View>
           ) : null}
-          <Text style={s.placeholderEmojiLarge}>{product.emoji}</Text>
         </TouchableOpacity>
         <View style={s.likeBookmarkWrap}>
           <TouchableOpacity
@@ -151,6 +372,10 @@ function ProductCardLarge({
                 price: product.price,
                 emoji: product.emoji,
                 brand: TREND_BRAND,
+                tag: product.tag,
+                category: product.category,
+                imageUrl: product.imageUrl,
+                model3dUrl: product.model3dUrl,
               })
             }
             hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
@@ -199,6 +424,7 @@ function ProductCardLarge({
             </TouchableOpacity>
           </View>
         </View>
+        <TrendProductCtaButtons product={product} />
         <Text style={s.likesLine}>❤️ {likeLabel}</Text>
       </View>
     </View>
@@ -229,6 +455,10 @@ function ProductCardSmall({
       price: priceTextToNumber(product.price),
       emoji: product.emoji,
       purchaseUrl: trendShopUrl(),
+      tag: product.tag,
+      category: product.category,
+      imageUrl: product.imageUrl,
+      model3dUrl: product.model3dUrl,
     });
 
   const onAddToCart = () => {
@@ -251,10 +481,21 @@ function ProductCardSmall({
     []
   );
 
+  const imgUriSmall = trendProductImageUri(product.imageUrl);
+
   return (
     <View style={s.cardSmall}>
       <View style={s.cardSmallImage}>
-        <TouchableOpacity style={s.cardSmallImageInner} onPress={onPress} activeOpacity={0.92}>
+        <TouchableOpacity
+          style={[s.cardSmallImageInner, imgUriSmall ? s.cardSmallImageInnerPhoto : null]}
+          onPress={onPress}
+          activeOpacity={0.92}
+        >
+          {imgUriSmall ? (
+            <Image source={{ uri: imgUriSmall }} style={s.trendImgAbsFill} resizeMode="cover" />
+          ) : (
+            <Text style={s.placeholderEmojiSmall}>{product.emoji}</Text>
+          )}
           <View style={s.rankBadgeRedSmall}>
             <Text style={s.rankBadgeRedSmallT}>#{product.rank} 🔥</Text>
           </View>
@@ -263,7 +504,6 @@ function ProductCardSmall({
               <Text style={s.badge3dSmallT}>3D · 360°</Text>
             </View>
           ) : null}
-          <Text style={s.placeholderEmojiSmall}>{product.emoji}</Text>
         </TouchableOpacity>
         <View style={s.likeBookmarkWrapSmall}>
           <TouchableOpacity
@@ -275,6 +515,10 @@ function ProductCardSmall({
                 price: product.price,
                 emoji: product.emoji,
                 brand: TREND_BRAND,
+                tag: product.tag,
+                category: product.category,
+                imageUrl: product.imageUrl,
+                model3dUrl: product.model3dUrl,
               })
             }
           >
@@ -321,6 +565,7 @@ function ProductCardSmall({
             </TouchableOpacity>
           </View>
         </View>
+        <TrendProductCtaButtons product={product} compact />
         <Text style={s.likesLineSmall}>❤️ {likeLabel}</Text>
       </View>
     </View>
@@ -351,6 +596,10 @@ function ProductCardHorizontal({
       price: priceTextToNumber(product.price),
       emoji: product.emoji,
       purchaseUrl: trendShopUrl(),
+      tag: product.tag,
+      category: product.category,
+      imageUrl: product.imageUrl,
+      model3dUrl: product.model3dUrl,
     });
 
   const onAddToCart = () => {
@@ -373,14 +622,24 @@ function ProductCardHorizontal({
     []
   );
 
+  const imgUriH = trendProductImageUri(product.imageUrl);
+
   return (
     <View style={s.cardH}>
       <View style={s.cardHImage}>
-        <TouchableOpacity style={s.cardHImageInner} onPress={onPress} activeOpacity={0.92}>
+        <TouchableOpacity
+          style={[s.cardHImageInner, imgUriH ? s.cardHImageInnerPhoto : null]}
+          onPress={onPress}
+          activeOpacity={0.92}
+        >
+          {imgUriH ? (
+            <Image source={{ uri: imgUriH }} style={s.trendImgAbsFill} resizeMode="cover" />
+          ) : (
+            <Text style={s.placeholderEmojiH}>{product.emoji}</Text>
+          )}
           <View style={s.rankBadgeRedH}>
             <Text style={s.rankBadgeRedHT}>#{product.rank} 🔥</Text>
           </View>
-          <Text style={s.placeholderEmojiH}>{product.emoji}</Text>
         </TouchableOpacity>
         <View style={s.likeBookmarkWrapH}>
           <TouchableOpacity
@@ -392,6 +651,10 @@ function ProductCardHorizontal({
                 price: product.price,
                 emoji: product.emoji,
                 brand: TREND_BRAND,
+                tag: product.tag,
+                category: product.category,
+                imageUrl: product.imageUrl,
+                model3dUrl: product.model3dUrl,
               })
             }
           >
@@ -435,18 +698,39 @@ function ProductCardHorizontal({
           <Text style={s.buyBtnHT}>Купить</Text>
         </TouchableOpacity>
       </View>
+      <TrendProductCtaButtons product={product} compact padH />
       <Text style={s.likesLineH}>❤️ {likeLabel}</Text>
     </View>
   );
 }
 
 function LookCard({ look }: { look: TrendLook }) {
+  const router = useRouter();
   const { toggleLike, getLikeCount, hasLiked, formatLikeCount } = useLikes();
   const { addToCart } = useCart();
   const [addedToCart, setAddedToCart] = useState(false);
   const cartTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const liked = hasLiked(look.id);
   const likeLabel = formatLikeCount(getLikeCount(look.id));
+
+  const ctaItems = useMemo(() => look.items.filter(lookItemHasAnyCtaButton), [look.items]);
+
+  const openLookProduct = (item: TrendLookItem) => {
+    router.push({
+      pathname: '/product',
+      params: productRouteParams({
+        id: item.id,
+        name: item.name,
+        price: item.price,
+        emoji: item.emoji,
+        brand: item.brand,
+        tag: item.tag ?? 'Онлайн',
+        category: item.category,
+        imageUrl: item.imageUrl,
+        model3dUrl: item.model3dUrl,
+      }),
+    });
+  };
 
   const addAllLookItemsToCart = () => {
     look.items.forEach((item) => {
@@ -457,6 +741,10 @@ function LookCard({ look }: { look: TrendLook }) {
         price: priceTextToNumber(item.price),
         emoji: item.emoji,
         purchaseUrl: item.purchaseUrl,
+        tag: item.tag,
+        category: item.category,
+        imageUrl: item.imageUrl,
+        model3dUrl: item.model3dUrl,
       });
     });
 
@@ -484,11 +772,19 @@ function LookCard({ look }: { look: TrendLook }) {
     <View style={s.lookCard}>
       <View style={s.lookHeaderRow}>
         <View style={s.lookCollage}>
-          {look.photos.map((ph, i) => (
-            <View key={i} style={s.lookSquare}>
-              <Text style={s.lookSquareEmoji}>{ph}</Text>
-            </View>
-          ))}
+          {look.photos.map((ph, i) => {
+            const item = look.items[i];
+            const cellUri = item?.imageUrl?.trim();
+            return (
+              <View key={`${look.id}-collage-${i}`} style={s.lookSquare}>
+                {cellUri ? (
+                  <Image source={{ uri: cellUri }} style={s.lookSquareImage} resizeMode="cover" />
+                ) : (
+                  <Text style={s.lookSquareEmoji}>{item?.emoji ?? ph}</Text>
+                )}
+              </View>
+            );
+          })}
         </View>
         <TouchableOpacity
           style={s.likeBtnLook}
@@ -502,6 +798,34 @@ function LookCard({ look }: { look: TrendLook }) {
       <Text style={s.lookComposition}>
         {look.items.map((item) => `${item.name} ${Math.round(priceTextToNumber(item.price) / 1000)}к`).join(' · ')}
       </Text>
+      {ctaItems.length > 0 ? (
+        <View style={s.lookItemChipsRow}>
+          {ctaItems.map((item) => {
+            const chipUri = (item.imageUrl ?? '').trim();
+            return (
+              <View key={item.id} style={s.lookItemChip}>
+                <TouchableOpacity
+                  style={s.lookItemChipMain}
+                  onPress={() => openLookProduct(item)}
+                  activeOpacity={0.85}
+                >
+                  <View style={s.lookItemChipThumb}>
+                    {chipUri ? (
+                      <Image source={{ uri: chipUri }} style={s.lookItemChipThumbImg} resizeMode="cover" />
+                    ) : (
+                      <Text style={s.lookItemChipEmoji}>{item.emoji}</Text>
+                    )}
+                  </View>
+                  <Text style={s.lookItemChipName} numberOfLines={2}>
+                    {item.name}
+                  </Text>
+                </TouchableOpacity>
+                <LookItemCtaButtons item={item} />
+              </View>
+            );
+          })}
+        </View>
+      ) : null}
       <Text style={s.lookTotal}>{look.totalPrice.toLocaleString('ru-RU')} сум</Text>
       <View style={s.lookActions}>
         <TouchableOpacity
@@ -539,6 +863,10 @@ export default function TrendScreen() {
         emoji: p.emoji,
         likes: p.likes,
         tag3d: p.tag === '3D · 360°',
+        category: p.category,
+        tag: p.tag,
+        model3dUrl: p.model3dUrl,
+        imageUrl: p.imageUrl,
       })),
     [firestoreProducts]
   );
@@ -549,16 +877,20 @@ export default function TrendScreen() {
   const rest = trendProducts.slice(3);
 
   const openProduct = (p: TrendProduct) => {
+    const tag = p.tag ?? (p.tag3d ? '3D · 360°' : `#${p.rank}`);
     router.push({
       pathname: '/product',
-      params: {
+      params: productRouteParams({
         id: p.id,
         name: p.name,
         price: p.price,
         emoji: p.emoji,
         brand: '@trend',
-        tag: p.tag3d ? '3D · 360°' : `#${p.rank}`,
-      },
+        tag,
+        category: p.category,
+        model3dUrl: p.model3dUrl,
+        imageUrl: p.imageUrl,
+      }),
     });
   };
 
@@ -700,6 +1032,14 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 24,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  cardLargeImageInnerPhoto: {
+    paddingVertical: 0,
+  },
+  trendImgAbsFill: {
+    ...StyleSheet.absoluteFillObject,
   },
   likeBookmarkWrap: {
     position: 'absolute',
@@ -754,6 +1094,7 @@ const s = StyleSheet.create({
     position: 'absolute',
     top: 12,
     left: 12,
+    zIndex: 2,
     backgroundColor: '#E53935',
     paddingHorizontal: 10,
     paddingVertical: 5,
@@ -768,6 +1109,7 @@ const s = StyleSheet.create({
     position: 'absolute',
     top: 12,
     right: 12,
+    zIndex: 2,
     backgroundColor: '#111111',
     paddingHorizontal: 10,
     paddingVertical: 5,
@@ -816,6 +1158,50 @@ const s = StyleSheet.create({
     fontSize: 14,
     color: '#666666',
   },
+  trendCtaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginTop: 10,
+    flexWrap: 'wrap',
+  },
+  trendCtaRowCompact: {
+    marginTop: 8,
+    gap: 8,
+  },
+  trendCtaRowPadH: {
+    paddingHorizontal: 10,
+  },
+  trendFitRoomBtn: {
+    flex: 1,
+    minWidth: 120,
+    backgroundColor: '#F0F7FF',
+    borderWidth: 2,
+    borderColor: '#4A90E2',
+    paddingVertical: 10,
+    borderRadius: 12,
+    alignItems: 'center',
+  },
+  trendFitRoomBtnT: {
+    color: '#4A90E2',
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  trendBtn360: {
+    flex: 1,
+    minWidth: 120,
+    backgroundColor: '#F5F0FF',
+    borderWidth: 2,
+    borderColor: '#8B5CF6',
+    paddingVertical: 10,
+    borderRadius: 12,
+    alignItems: 'center',
+  },
+  trendBtn360T: {
+    color: '#8B5CF6',
+    fontSize: 13,
+    fontWeight: '800',
+  },
 
   cardSmall: {
     backgroundColor: '#FFFFFF',
@@ -838,6 +1224,11 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 12,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  cardSmallImageInnerPhoto: {
+    paddingVertical: 0,
   },
   likeBookmarkWrapSmall: {
     position: 'absolute',
@@ -889,6 +1280,7 @@ const s = StyleSheet.create({
     position: 'absolute',
     top: 8,
     left: 8,
+    zIndex: 2,
     backgroundColor: '#E53935',
     paddingHorizontal: 7,
     paddingVertical: 3,
@@ -903,6 +1295,7 @@ const s = StyleSheet.create({
     position: 'absolute',
     top: 8,
     right: 8,
+    zIndex: 2,
     backgroundColor: '#111111',
     paddingHorizontal: 6,
     paddingVertical: 3,
@@ -969,6 +1362,11 @@ const s = StyleSheet.create({
     height: 120,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  cardHImageInnerPhoto: {
+    paddingVertical: 0,
   },
   likeBookmarkWrapH: {
     position: 'absolute',
@@ -1017,6 +1415,7 @@ const s = StyleSheet.create({
     position: 'absolute',
     top: 8,
     left: 8,
+    zIndex: 2,
     backgroundColor: '#E53935',
     paddingHorizontal: 6,
     paddingVertical: 3,
@@ -1110,6 +1509,12 @@ const s = StyleSheet.create({
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  lookSquareImage: {
+    width: '100%',
+    height: '100%',
+    borderRadius: 12,
   },
   lookSquareEmoji: {
     fontSize: 36,
@@ -1125,6 +1530,87 @@ const s = StyleSheet.create({
     color: '#666666',
     lineHeight: 18,
     marginBottom: 8,
+  },
+  lookItemChipsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginBottom: 10,
+  },
+  lookItemChip: {
+    width: '48%',
+    minWidth: 148,
+    flexGrow: 1,
+    backgroundColor: '#F7F7F7',
+    borderWidth: 1,
+    borderColor: '#E8E8E8',
+    borderRadius: 12,
+    padding: 8,
+    gap: 6,
+  },
+  lookItemChipMain: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  lookItemChipThumb: {
+    width: 44,
+    height: 44,
+    borderRadius: 10,
+    backgroundColor: '#EEE',
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  lookItemChipThumbImg: {
+    width: 44,
+    height: 44,
+    borderRadius: 10,
+  },
+  lookItemChipEmoji: {
+    fontSize: 20,
+  },
+  lookItemChipName: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#111',
+  },
+  lookChipCtaRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: 4,
+  },
+  lookChipFitBtn: {
+    flex: 1,
+    minWidth: 100,
+    backgroundColor: '#F0F7FF',
+    borderWidth: 2,
+    borderColor: '#4A90E2',
+    paddingVertical: 6,
+    borderRadius: 10,
+    alignItems: 'center',
+  },
+  lookChipFitBtnT: {
+    color: '#4A90E2',
+    fontSize: 10,
+    fontWeight: '800',
+  },
+  lookChip360Btn: {
+    flex: 1,
+    minWidth: 100,
+    backgroundColor: '#F5F0FF',
+    borderWidth: 2,
+    borderColor: '#8B5CF6',
+    paddingVertical: 6,
+    borderRadius: 10,
+    alignItems: 'center',
+  },
+  lookChip360BtnT: {
+    color: '#8B5CF6',
+    fontSize: 10,
+    fontWeight: '800',
   },
   lookTotal: {
     fontSize: 16,

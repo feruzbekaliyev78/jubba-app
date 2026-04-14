@@ -6,6 +6,10 @@ export type FavoriteItem = {
   price: string;
   emoji: string;
   brand: string;
+  tag?: string;
+  category?: string;
+  imageUrl?: string;
+  model3dUrl?: string;
 };
 
 type FavoritesContextValue = {

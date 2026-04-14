@@ -5,6 +5,7 @@ import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-nati
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { priceTextToNumber, useCart } from '@/context/CartContext';
 import { useFavorites } from '@/context/FavoritesContext';
+import { productRouteParams } from '@/utils/productRouteParams';
 
 type OutfitItem = {
   id: string;
@@ -13,6 +14,9 @@ type OutfitItem = {
   price: string;
   brand: string;
   tag: string;
+  category?: string;
+  imageUrl?: string;
+  model3dUrl?: string;
 };
 
 type Outfit = {
@@ -81,6 +85,10 @@ export default function OutfitScreen() {
       price: priceTextToNumber(item.price),
       emoji: item.emoji,
       purchaseUrl: OUTFIT_PURCHASE_URL,
+      tag: item.tag,
+      category: item.category,
+      imageUrl: item.imageUrl,
+      model3dUrl: item.model3dUrl,
     });
     setAddedToCartById((prev) => ({ ...prev, [item.id]: true }));
     if (cartTimeoutsRef.current[item.id]) {
@@ -125,6 +133,10 @@ export default function OutfitScreen() {
         price: priceTextToNumber(item.price),
         emoji: item.emoji,
         purchaseUrl: OUTFIT_PURCHASE_URL,
+        tag: item.tag,
+        category: item.category,
+        imageUrl: item.imageUrl,
+        model3dUrl: item.model3dUrl,
       });
     });
     router.push('/(tabs)/cart');
@@ -172,14 +184,17 @@ export default function OutfitScreen() {
                     onPress={() =>
                       router.push({
                         pathname: '/product',
-                        params: {
+                        params: productRouteParams({
                           id: item.id,
                           name: item.name,
-                          price: item.price,
+                          price: item.price.replace(/\s*сум\s*$/i, '').trim(),
                           emoji: item.emoji,
                           brand: item.brand,
                           tag: item.tag,
-                        },
+                          category: item.category,
+                          imageUrl: item.imageUrl,
+                          model3dUrl: item.model3dUrl,
+                        }),
                       })
                     }
                   >
@@ -203,6 +218,10 @@ export default function OutfitScreen() {
                             price: item.price.replace(' сум', ''),
                             emoji: item.emoji,
                             brand: item.brand,
+                            tag: item.tag,
+                            category: item.category,
+                            imageUrl: item.imageUrl,
+                            model3dUrl: item.model3dUrl,
                           });
                         }}
                         activeOpacity={0.85}

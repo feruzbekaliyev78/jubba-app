@@ -12,7 +12,8 @@ import {
   View,
 } from 'react-native';
 
-import { PRODUCTS } from '../../constants/products';
+import { PRODUCTS } from '@/constants/products';
+import { productRouteParams } from '@/utils/productRouteParams';
 import { priceTextToNumber, useCart } from '@/context/CartContext';
 import { useFavorites } from '@/context/FavoritesContext';
 import HomeProductCard from '@/components/HomeProductCard';
@@ -131,6 +132,7 @@ export default function CameraScreen() {
       price: priceTextToNumber(item.price),
       emoji: item.emoji,
       purchaseUrl: 'https://jubba.app',
+      tag: item.tag,
     });
 
     setAddedToCartById((prev) => ({ ...prev, [item.id]: true }));
@@ -153,27 +155,6 @@ export default function CameraScreen() {
     resetState();
   };
 
-  const openProduct = (item: {
-    id: string;
-    name: string;
-    price: string;
-    emoji: string;
-    brand?: string;
-    tag?: string;
-  }) => {
-    router.push({
-      pathname: '/product',
-      params: {
-        id: item.id,
-        name: item.name,
-        price: item.price,
-        emoji: item.emoji,
-        brand: item.brand ?? '@jubba_style',
-        tag: item.tag ?? 'Рекомендация',
-      },
-    });
-  };
-
   const addSelectedToCart = () => {
     if (selectedOutfitItems.length === 0) {
       Alert.alert('Пусто', 'Выбери хотя бы один item для добавления в корзину.');
@@ -188,6 +169,7 @@ export default function CameraScreen() {
         price: priceTextToNumber(item.price),
         emoji: item.emoji,
         purchaseUrl: 'https://jubba.app',
+        tag: item.tag,
       });
     });
 
@@ -294,14 +276,17 @@ export default function CameraScreen() {
                           onPress={() =>
                             router.push({
                               pathname: '/product',
-                              params: {
+                              params: productRouteParams({
                                 id: item.id,
                                 name: item.name,
                                 price: item.price,
                                 emoji: item.emoji,
                                 brand: item.brand,
                                 tag: item.tag || 'Одежда',
-                              },
+                                category: '',
+                                imageUrl: '',
+                                model3dUrl: '',
+                              }),
                             })
                           }
                         >
@@ -321,6 +306,7 @@ export default function CameraScreen() {
                                   price: item.price,
                                   emoji: item.emoji,
                                   brand: item.brand,
+                                  tag: item.tag,
                                 });
                               }}
                               activeOpacity={0.85}
